@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.material-player" path="/org/gnome/shell/extensions/material-player/">
+    <key name="enable-panel" type="b">
+      <default>true</default>
+      <summary>Enable Material Player on Top Bar / Panel</summary>
+      <description>Replace the native media player on the top bar notification list or quick settings.</description>
+    </key>
+    <key name="panel-location" type="s">
+      <default>'notification'</default>
+      <summary>Panel Player Location</summary>
+      <description>Where to show the Material Player when panel mode is enabled: 'notification' (beside calendar) or 'quick-settings' (below quick panel buttons).</description>
+    </key>
+    <key name="enable-lock-screen" type="b">
+      <default>true</default>
+      <summary>Enable Material Player on Lock Screen</summary>
+      <description>Replace the native media player on the lock screen.</description>
+    </key>
+  </schema>
+</schemalist>

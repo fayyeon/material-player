@@ -1,0 +1,20 @@
+{
+  "uuid": "material-player@fayyeon.github.io",
+  "name": "Material Player",
+  "description": "Replaces GNOME's native media player on the notification panel, quick settings, and lock screen with a Google Material 3 Expressive style player.",
+  "shell-version": [
+    "45",
+    "46",
+    "47",
+    "48",
+    "49",
+    "50",
+    "51"
+  ],
+  "session-modes": [
+    "user",
+    "unlock-dialog"
+  ],
+  "settings-schema": "org.gnome.shell.extensions.material-player",
+  "url": "https://github.com/fayyeon/material-player-gnome"
+}
