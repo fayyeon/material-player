@@ -6,10 +6,6 @@ import {MaterialPlayerWidget} from './player.js';
 
 export default class MaterialPlayerExtension extends Extension {
     enable() {
-        this._stylesheet = this.getStylesheet();
-        if (this._stylesheet)
-            Main.getTheme().load_stylesheet(this._stylesheet);
-
         this._settings = this.getSettings();
         this._mpris = new MprisManager((state) => this._onMprisUpdate(state));
 
@@ -222,11 +218,6 @@ export default class MaterialPlayerExtension extends Extension {
         if (this._mpris) {
             this._mpris.destroy();
             this._mpris = null;
-        }
-
-        if (this._stylesheet) {
-            Main.getTheme().unload_stylesheet(this._stylesheet);
-            this._stylesheet = null;
         }
 
         this._settings = null;
