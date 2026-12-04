@@ -33,7 +33,7 @@ class MaterialPlayerWidget extends St.Widget {
         // Dark gradient scrim + content container
         this._scrim = new St.BoxLayout({
             style_class: 'material-player-scrim',
-            vertical: true,
+            orientation: Clutter.Orientation.VERTICAL,
             x_expand: true,
             y_expand: true,
         });
@@ -89,7 +89,7 @@ class MaterialPlayerWidget extends St.Widget {
         });
 
         const textCol = new St.BoxLayout({
-            vertical: true,
+            orientation: Clutter.Orientation.VERTICAL,
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
         });

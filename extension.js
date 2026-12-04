@@ -6,6 +6,10 @@ import {MaterialPlayerWidget} from './player.js';
 
 export default class MaterialPlayerExtension extends Extension {
     enable() {
+        this._stylesheet = this.getStylesheet();
+        if (this._stylesheet)
+            Main.getTheme().load_stylesheet(this._stylesheet);
+
         this._settings = this.getSettings();
         this._mpris = new MprisManager((state) => this._onMprisUpdate(state));
 
@@ -13,6 +17,8 @@ export default class MaterialPlayerExtension extends Extension {
         this._lockPlayer = null;
         this._nativeMediaHidden = false;
         this._nativeMediaVisibleId = 0;
+        this._messageViewChildAddedId = 0;
+        this._lockNotificationChildAddedId = 0;
         this._nativeLockMediaHidden = false;
 
         this._settingsChangedIds = [
@@ -37,17 +43,47 @@ export default class MaterialPlayerExtension extends Extension {
         return Main.panel.statusArea.dateMenu?._messageList?._mediaSection ?? null;
     }
 
-    _hideNativePanelMedia() {
-        const nativeMedia = this._getNativePanelMedia();
-        if (!nativeMedia || this._nativeMediaHidden)
-            return;
+    _getMessageView() {
+        return Main.panel.statusArea.dateMenu?._messageList?._messageView ?? null;
+    }
 
+    _setMediaMessagesVisible(container, visible) {
+        if (!container)
+            return;
+        for (const child of container.get_children()) {
+            if (child.has_style_class_name?.('media-message')) {
+                if (visible)
+                    child.show();
+                else
+                    child.hide();
+            }
+        }
+    }
+
+    _hideNativePanelMedia() {
+        if (this._nativeMediaHidden)
+            return;
         this._nativeMediaHidden = true;
-        nativeMedia.hide();
-        this._nativeMediaVisibleId = nativeMedia.connect('show', () => {
-            if (this._nativeMediaHidden)
-                nativeMedia.hide();
-        });
+
+        // GNOME 45-47: _mediaSection
+        const nativeMedia = this._getNativePanelMedia();
+        if (nativeMedia) {
+            nativeMedia.hide();
+            this._nativeMediaVisibleId = nativeMedia.connect('show', () => {
+                if (this._nativeMediaHidden)
+                    nativeMedia.hide();
+            });
+        }
+
+        // GNOME 48-51: MediaMessage children inside _messageView
+        const messageView = this._getMessageView();
+        if (messageView) {
+            this._setMediaMessagesVisible(messageView, false);
+            this._messageViewChildAddedId = messageView.connect('child-added', (_actor, child) => {
+                if (this._nativeMediaHidden && child.has_style_class_name?.('media-message'))
+                    child.hide();
+            });
+        }
     }
 
     _restoreNativePanelMedia() {
@@ -56,9 +92,18 @@ export default class MaterialPlayerExtension extends Extension {
             nativeMedia.disconnect(this._nativeMediaVisibleId);
             this._nativeMediaVisibleId = 0;
         }
+
+        const messageView = this._getMessageView();
+        if (this._messageViewChildAddedId && messageView) {
+            messageView.disconnect(this._messageViewChildAddedId);
+            this._messageViewChildAddedId = 0;
+        }
+
         this._nativeMediaHidden = false;
         if (nativeMedia)
             nativeMedia.show();
+        if (messageView)
+            this._setMediaMessagesVisible(messageView, true);
     }
 
     _destroyPanelPlayer() {
@@ -73,6 +118,12 @@ export default class MaterialPlayerExtension extends Extension {
             this._lockPlayer.destroy();
             this._lockPlayer = null;
         }
+        const dialog = Main.screenShield?._dialog;
+        const lockNotifBox = dialog?._notificationsBox?._notificationBox ?? null;
+        if (this._lockNotificationChildAddedId && lockNotifBox) {
+            lockNotifBox.disconnect(this._lockNotificationChildAddedId);
+            this._lockNotificationChildAddedId = 0;
+        }
     }
 
     _syncPanel() {
@@ -84,8 +135,6 @@ export default class MaterialPlayerExtension extends Extension {
             return;
         }
 
-        // Hide native notification panel media player in both panel modes
-        // ("moving will hide the player on notification panel")
         this._hideNativePanelMedia();
 
         const location = this._settings.get_string('panel-location');
@@ -98,10 +147,13 @@ export default class MaterialPlayerExtension extends Extension {
         } else {
             const messageList = Main.panel.statusArea.dateMenu?._messageList;
             const nativeMedia = this._getNativePanelMedia();
-            if (messageList && nativeMedia && nativeMedia.get_parent()) {
+            const listBox = messageList?._scrollView?.get_parent();
+            if (nativeMedia && nativeMedia.get_parent()) {
                 nativeMedia.get_parent().insert_child_above(this._panelPlayer, nativeMedia);
-            } else if (messageList?._scrollView?.child) {
-                messageList._scrollView.child.add_child(this._panelPlayer);
+            } else if (listBox) {
+                listBox.insert_child_at_index(this._panelPlayer, 0);
+            } else if (messageList) {
+                messageList.add_child(this._panelPlayer);
             }
         }
 
@@ -114,24 +166,34 @@ export default class MaterialPlayerExtension extends Extension {
         const enableLock = this._settings.get_boolean('enable-lock-screen');
         const dialog = Main.screenShield?._dialog;
         const lockMedia = dialog?._notificationsBox?._mediaSection ?? null;
+        const lockNotifBox = dialog?._notificationsBox?._notificationBox ?? null;
 
         if (!enableLock || !Main.sessionMode.isLocked || !dialog) {
-            if (this._nativeLockMediaHidden && lockMedia) {
-                lockMedia.show();
+            if (this._nativeLockMediaHidden) {
+                if (lockMedia)
+                    lockMedia.show();
+                if (lockNotifBox)
+                    this._setMediaMessagesVisible(lockNotifBox, true);
                 this._nativeLockMediaHidden = false;
             }
             return;
         }
 
-        if (lockMedia) {
+        this._nativeLockMediaHidden = true;
+        if (lockMedia)
             lockMedia.hide();
-            this._nativeLockMediaHidden = true;
+        if (lockNotifBox) {
+            this._setMediaMessagesVisible(lockNotifBox, false);
+            this._lockNotificationChildAddedId = lockNotifBox.connect('child-added', (_actor, child) => {
+                if (this._nativeLockMediaHidden && child.has_style_class_name?.('media-message'))
+                    child.hide();
+            });
         }
 
         this._lockPlayer = new MaterialPlayerWidget(this._mpris);
-        const container = dialog._notificationsBox ?? dialog._clock?.get_parent();
+        const container = lockNotifBox ?? dialog._notificationsBox ?? dialog._clock?.get_parent();
         if (container)
-            container.add_child(this._lockPlayer);
+            container.insert_child_at_index(this._lockPlayer, 0);
 
         this._lockPlayer.updateState(this._mpris.getActiveState());
     }
@@ -160,6 +222,11 @@ export default class MaterialPlayerExtension extends Extension {
         if (this._mpris) {
             this._mpris.destroy();
             this._mpris = null;
+        }
+
+        if (this._stylesheet) {
+            Main.getTheme().unload_stylesheet(this._stylesheet);
+            this._stylesheet = null;
         }
 
         this._settings = null;
