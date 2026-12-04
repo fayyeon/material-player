@@ -10,6 +10,8 @@ export default class MaterialPlayerExtension extends Extension {
         this._mpris = new MprisManager((state) => this._onMprisUpdate(state));
 
         this._panelPlayer = null;
+        this._quickSettingsMenu = null;
+        this._quickSettingsMenuOpenId = 0;
         this._lockPlayer = null;
         this._nativeMediaHidden = false;
         this._nativeMediaVisibleId = 0;
@@ -103,9 +105,28 @@ export default class MaterialPlayerExtension extends Extension {
     }
 
     _destroyPanelPlayer() {
+        if (this._quickSettingsMenu && this._quickSettingsMenuOpenId) {
+            this._quickSettingsMenu.disconnect(this._quickSettingsMenuOpenId);
+            this._quickSettingsMenuOpenId = 0;
+            this._quickSettingsMenu = null;
+        }
+
         if (this._panelPlayer) {
             this._panelPlayer.destroy();
             this._panelPlayer = null;
+        }
+    }
+
+    _attachPanelPlayerToQuickSettings() {
+        if (!this._panelPlayer || !this._quickSettingsMenu?.box)
+            return;
+
+        const container = this._quickSettingsMenu.box;
+        const parent = this._panelPlayer.get_parent();
+        if (parent !== container) {
+            parent?.remove_child(this._panelPlayer);
+            container.add_child(this._panelPlayer);
+            container.queue_relayout();
         }
     }
 
@@ -138,8 +159,20 @@ export default class MaterialPlayerExtension extends Extension {
 
         if (location === 'quick-settings') {
             const qsMenu = Main.panel.statusArea.quickSettings?.menu;
-            if (qsMenu?.box)
-                qsMenu.box.add_child(this._panelPlayer);
+            if (qsMenu?.box) {
+                this._quickSettingsMenu = qsMenu;
+                this._quickSettingsMenuOpenId = qsMenu.connect(
+                    'open-state-changed',
+                    (_menu, isOpen) => {
+                        if (!isOpen || !this._panelPlayer)
+                            return;
+
+                        this._attachPanelPlayerToQuickSettings();
+                        this._panelPlayer.updateState(this._mpris.getActiveState());
+                    }
+                );
+                this._attachPanelPlayerToQuickSettings();
+            }
         } else {
             const messageList = Main.panel.statusArea.dateMenu?._messageList;
             const nativeMedia = this._getNativePanelMedia();
