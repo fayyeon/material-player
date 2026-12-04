@@ -190,7 +190,7 @@ export default class MaterialPlayerExtension extends Extension {
             });
         }
 
-        this._lockPlayer = new MaterialPlayerWidget(this._mpris);
+        this._lockPlayer = new MaterialPlayerWidget(this._mpris, true);
         const container = lockNotifBox ?? dialog._notificationsBox ?? dialog._clock?.get_parent();
         if (container)
             container.insert_child_at_index(this._lockPlayer, 0);

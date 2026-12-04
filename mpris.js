@@ -162,6 +162,24 @@ export class MprisManager {
         }
     }
 
+    _unpack(value) {
+        if (!value || typeof value.get_type_string !== 'function')
+            return value;
+
+        if (value.get_type_string() === 'v')
+            return this._unpack(value.get_variant());
+
+        const unpacked = value.deep_unpack();
+        if (Array.isArray(unpacked))
+            return unpacked.map(item => this._unpack(item));
+        if (unpacked && typeof unpacked === 'object') {
+            return Object.fromEntries(
+                Object.entries(unpacked).map(([key, item]) => [key, this._unpack(item)])
+            );
+        }
+        return unpacked;
+    }
+
     _getPositionUs(playerProxy) {
         try {
             const res = Gio.DBus.session.call_sync(
@@ -188,7 +206,7 @@ export class MprisManager {
         const entry = this._players.get(this._activeBusName);
         const {playerProxy, rootProxy} = entry;
 
-        const metadata = this._getProp(playerProxy, 'Metadata') || {};
+        const metadata = this._unpack(this._getProp(playerProxy, 'Metadata')) || {};
         const status = this._getProp(playerProxy, 'PlaybackStatus') || 'Stopped';
         const shuffle = Boolean(this._getProp(playerProxy, 'Shuffle'));
         const loopStatus = this._getProp(playerProxy, 'LoopStatus') || 'None';

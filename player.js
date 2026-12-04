@@ -1,4 +1,5 @@
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 import GLib from 'gi://GLib';
 import Pango from 'gi://Pango';
@@ -6,9 +7,11 @@ import St from 'gi://St';
 
 export const MaterialPlayerWidget = GObject.registerClass(
 class MaterialPlayerWidget extends St.Widget {
-    _init(mprisManager) {
+    _init(mprisManager, lockScreen = false) {
         super._init({
-            style_class: 'material-player-card',
+            style_class: lockScreen
+                ? 'material-player-card material-player-card-lock-screen'
+                : 'material-player-card',
             layout_manager: new Clutter.BinLayout(),
             x_expand: true,
             reactive: true,
@@ -21,10 +24,13 @@ class MaterialPlayerWidget extends St.Widget {
         this._dragFraction = 0;
         this._wavePhase = 0;
         this._timerId = 0;
+        this._artUrl = '';
+        this._coverActor = null;
 
         // Background album art layer
         this._bgBox = new St.Widget({
             style_class: 'material-player-bg',
+            layout_manager: new Clutter.BinLayout(),
             x_expand: true,
             y_expand: true,
         });
@@ -144,7 +150,8 @@ class MaterialPlayerWidget extends St.Widget {
         });
         this._progressArea.connect('repaint', (area) => this._drawProgress(area));
         this._progressArea.connect('button-press-event', (_actor, event) => {
-            if (!this._state || !this._state.lengthUs || !this._state.canSeek)
+            if (event.get_button() !== Clutter.BUTTON_PRIMARY ||
+                !this._state || !this._state.lengthUs || !this._state.canSeek)
                 return Clutter.EVENT_PROPAGATE;
             this._isDragging = true;
             this._updateDragFromEvent(event);
@@ -199,8 +206,8 @@ class MaterialPlayerWidget extends St.Widget {
     }
 
     _updateDragFromEvent(event) {
-        const [x] = event.get_coords();
-        const [ok, localX] = this._progressArea.transform_stage_point(x, 0);
+        const [x, y] = event.get_coords();
+        const [ok, localX] = this._progressArea.transform_stage_point(x, y);
         const width = this._progressArea.get_width();
         if (ok && width > 0) {
             this._dragFraction = Math.max(0, Math.min(1, localX / width));
@@ -273,16 +280,8 @@ class MaterialPlayerWidget extends St.Widget {
         this._artistLabel.text = state.artist;
         this._deviceLabel.text = state.identity || 'This device';
 
-        if (state.desktopEntry)
-            this._appIcon.icon_name = state.desktopEntry;
-        else
-            this._appIcon.icon_name = 'audio-x-generic-symbolic';
-
-        if (state.artUrl) {
-            this._bgBox.style = `background-image: url("${state.artUrl}");`;
-        } else {
-            this._bgBox.style = '';
-        }
+        this._updateAppIcon(state.desktopEntry);
+        this._updateCover(state.artUrl);
 
         const isPlaying = state.status === 'Playing';
         this._playIcon.icon_name = isPlaying
@@ -320,6 +319,65 @@ class MaterialPlayerWidget extends St.Widget {
             this._stopTimer();
 
         this._progressArea.queue_repaint();
+    }
+
+    _updateAppIcon(desktopEntry) {
+        let appIcon = null;
+        if (desktopEntry) {
+            const desktopFile = desktopEntry.endsWith('.desktop')
+                ? desktopEntry
+                : `${desktopEntry}.desktop`;
+            const appInfo = Gio.DesktopAppInfo.new(desktopFile);
+            appIcon = appInfo?.get_icon() ?? null;
+            if (!appIcon) {
+                try {
+                    appIcon = Gio.ThemedIcon.new(desktopEntry);
+                } catch {
+                    appIcon = null;
+                }
+            }
+        }
+
+        if (appIcon) {
+            this._appIcon.gicon = appIcon;
+            this._appIcon.icon_name = null;
+        } else {
+            this._appIcon.gicon = null;
+            this._appIcon.icon_name = 'audio-x-generic-symbolic';
+        }
+    }
+
+    _updateCover(artUrl) {
+        if (artUrl === this._artUrl)
+            return;
+
+        this._artUrl = artUrl || '';
+        if (this._coverActor) {
+            this._coverActor.destroy();
+            this._coverActor = null;
+        }
+        if (!this._artUrl)
+            return;
+
+        try {
+            const file = this._artUrl.startsWith('/')
+                ? Gio.File.new_for_path(this._artUrl)
+                : Gio.File.new_for_uri(this._artUrl);
+            this._coverActor = St.TextureCache.get_default().load_file_async(
+                file,
+                512,
+                512,
+                1,
+                1
+            );
+            this._coverActor.x_expand = true;
+            this._coverActor.y_expand = true;
+            this._coverActor.set_content_gravity(Clutter.ContentGravity.RESIZE_ASPECT_FILL);
+            this._bgBox.add_child(this._coverActor);
+        } catch (error) {
+            this._coverActor = null;
+            logError(error, 'MaterialPlayer: Failed to load album artwork');
+        }
     }
 
     _startTimer() {
