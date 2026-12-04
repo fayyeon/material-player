@@ -163,21 +163,24 @@ export class MprisManager {
     }
 
     _unpack(value) {
-        if (!value || typeof value.get_type_string !== 'function')
+        if (value === null || value === undefined)
             return value;
 
-        if (value.get_type_string() === 'v')
-            return this._unpack(value.get_variant());
+        if (typeof value.get_type_string === 'function') {
+            if (value.get_type_string() === 'v')
+                return this._unpack(value.get_variant());
 
-        const unpacked = value.deep_unpack();
-        if (Array.isArray(unpacked))
-            return unpacked.map(item => this._unpack(item));
-        if (unpacked && typeof unpacked === 'object') {
+            return this._unpack(value.deep_unpack());
+        }
+
+        if (Array.isArray(value))
+            return value.map(item => this._unpack(item));
+        if (typeof value === 'object') {
             return Object.fromEntries(
-                Object.entries(unpacked).map(([key, item]) => [key, this._unpack(item)])
+                Object.entries(value).map(([key, item]) => [key, this._unpack(item)])
             );
         }
-        return unpacked;
+        return value;
     }
 
     _getPositionUs(playerProxy) {

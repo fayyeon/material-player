@@ -7,11 +7,9 @@ import St from 'gi://St';
 
 export const MaterialPlayerWidget = GObject.registerClass(
 class MaterialPlayerWidget extends St.Widget {
-    _init(mprisManager, lockScreen = false) {
+    _init(mprisManager) {
         super._init({
-            style_class: lockScreen
-                ? 'material-player-card material-player-card-lock-screen'
-                : 'material-player-card',
+            style_class: 'material-player-card',
             layout_manager: new Clutter.BinLayout(),
             x_expand: true,
             reactive: true,
@@ -24,13 +22,10 @@ class MaterialPlayerWidget extends St.Widget {
         this._dragFraction = 0;
         this._wavePhase = 0;
         this._timerId = 0;
-        this._artUrl = '';
-        this._coverActor = null;
 
         // Background album art layer
         this._bgBox = new St.Widget({
             style_class: 'material-player-bg',
-            layout_manager: new Clutter.BinLayout(),
             x_expand: true,
             y_expand: true,
         });
@@ -210,7 +205,8 @@ class MaterialPlayerWidget extends St.Widget {
         const [ok, localX] = this._progressArea.transform_stage_point(x, y);
         const width = this._progressArea.get_width();
         if (ok && width > 0) {
-            this._dragFraction = Math.max(0, Math.min(1, localX / width));
+            const pad = 6;
+            this._dragFraction = Math.max(0, Math.min(1, (localX - pad) / (width - pad * 2)));
             this._progressArea.queue_repaint();
         }
     }
@@ -281,7 +277,12 @@ class MaterialPlayerWidget extends St.Widget {
         this._deviceLabel.text = state.identity || 'This device';
 
         this._updateAppIcon(state.desktopEntry);
-        this._updateCover(state.artUrl);
+
+        if (state.artUrl) {
+            this._bgBox.style = `background-image: url("${state.artUrl}");`;
+        } else {
+            this._bgBox.style = '';
+        }
 
         const isPlaying = state.status === 'Playing';
         this._playIcon.icon_name = isPlaying
@@ -324,11 +325,15 @@ class MaterialPlayerWidget extends St.Widget {
     _updateAppIcon(desktopEntry) {
         let appIcon = null;
         if (desktopEntry) {
-            const desktopFile = desktopEntry.endsWith('.desktop')
-                ? desktopEntry
-                : `${desktopEntry}.desktop`;
-            const appInfo = Gio.DesktopAppInfo.new(desktopFile);
+            const appKey = desktopEntry.toLowerCase().replace(/\.desktop$/, '');
+            const appInfo = Gio.AppInfo.get_all().find(info => {
+                const appId = (info.get_id() || '').toLowerCase().replace(/\.desktop$/, '');
+                return appId === appKey ||
+                    appId.startsWith(`${appKey}_`) ||
+                    appId.startsWith(`${appKey}-`);
+            });
             appIcon = appInfo?.get_icon() ?? null;
+
             if (!appIcon) {
                 try {
                     appIcon = Gio.ThemedIcon.new(desktopEntry);
@@ -344,39 +349,6 @@ class MaterialPlayerWidget extends St.Widget {
         } else {
             this._appIcon.gicon = null;
             this._appIcon.icon_name = 'audio-x-generic-symbolic';
-        }
-    }
-
-    _updateCover(artUrl) {
-        if (artUrl === this._artUrl)
-            return;
-
-        this._artUrl = artUrl || '';
-        if (this._coverActor) {
-            this._coverActor.destroy();
-            this._coverActor = null;
-        }
-        if (!this._artUrl)
-            return;
-
-        try {
-            const file = this._artUrl.startsWith('/')
-                ? Gio.File.new_for_path(this._artUrl)
-                : Gio.File.new_for_uri(this._artUrl);
-            this._coverActor = St.TextureCache.get_default().load_file_async(
-                file,
-                512,
-                512,
-                1,
-                1
-            );
-            this._coverActor.x_expand = true;
-            this._coverActor.y_expand = true;
-            this._coverActor.set_content_gravity(Clutter.ContentGravity.RESIZE_ASPECT_FILL);
-            this._bgBox.add_child(this._coverActor);
-        } catch (error) {
-            this._coverActor = null;
-            logError(error, 'MaterialPlayer: Failed to load album artwork');
         }
     }
 
