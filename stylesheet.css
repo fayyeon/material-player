@@ -104,23 +104,31 @@
     background-color: #dfd092;
 }
 
-.material-player-play-btn.tone-red { background-color: #f2b8b5; }
-.material-player-play-btn.tone-orange { background-color: #ffddb6; }
-.material-player-play-btn.tone-yellow { background-color: #f3e5ab; }
-.material-player-play-btn.tone-green { background-color: #b7e4c7; }
-.material-player-play-btn.tone-cyan { background-color: #b0e9e4; }
-.material-player-play-btn.tone-blue { background-color: #b8c7ff; }
-.material-player-play-btn.tone-purple { background-color: #d0bcff; }
-.material-player-play-btn.tone-pink { background-color: #f5d5eb; }
+.material-player-card.tone-red .material-player-play-btn,
+.material-player-card.tone-red .material-player-device-pill { background-color: #f2b8b5; }
+.material-player-card.tone-orange .material-player-play-btn,
+.material-player-card.tone-orange .material-player-device-pill { background-color: #ffddb6; }
+.material-player-card.tone-yellow .material-player-play-btn,
+.material-player-card.tone-yellow .material-player-device-pill { background-color: #f3e5ab; }
+.material-player-card.tone-green .material-player-play-btn,
+.material-player-card.tone-green .material-player-device-pill { background-color: #b7e4c7; }
+.material-player-card.tone-cyan .material-player-play-btn,
+.material-player-card.tone-cyan .material-player-device-pill { background-color: #b0e9e4; }
+.material-player-card.tone-blue .material-player-play-btn,
+.material-player-card.tone-blue .material-player-device-pill { background-color: #b8c7ff; }
+.material-player-card.tone-purple .material-player-play-btn,
+.material-player-card.tone-purple .material-player-device-pill { background-color: #d0bcff; }
+.material-player-card.tone-pink .material-player-play-btn,
+.material-player-card.tone-pink .material-player-device-pill { background-color: #f5d5eb; }
 
-.material-player-play-btn.tone-red:hover { background-color: #f8cbc8; }
-.material-player-play-btn.tone-orange:hover { background-color: #ffe6c9; }
-.material-player-play-btn.tone-yellow:hover { background-color: #faf0c8; }
-.material-player-play-btn.tone-green:hover { background-color: #c9eed5; }
-.material-player-play-btn.tone-cyan:hover { background-color: #c1f0ec; }
-.material-player-play-btn.tone-blue:hover { background-color: #cbd5ff; }
-.material-player-play-btn.tone-purple:hover { background-color: #ddceff; }
-.material-player-play-btn.tone-pink:hover { background-color: #fae2f1; }
+.material-player-card.tone-red .material-player-play-btn:hover { background-color: #f8cbc8; }
+.material-player-card.tone-orange .material-player-play-btn:hover { background-color: #ffe6c9; }
+.material-player-card.tone-yellow .material-player-play-btn:hover { background-color: #faf0c8; }
+.material-player-card.tone-green .material-player-play-btn:hover { background-color: #c9eed5; }
+.material-player-card.tone-cyan .material-player-play-btn:hover { background-color: #c1f0ec; }
+.material-player-card.tone-blue .material-player-play-btn:hover { background-color: #cbd5ff; }
+.material-player-card.tone-purple .material-player-play-btn:hover { background-color: #ddceff; }
+.material-player-card.tone-pink .material-player-play-btn:hover { background-color: #fae2f1; }
 
 .material-player-play-btn.paused {
     border-radius: 22px;
@@ -159,10 +167,4 @@
 .material-player-progress {
     height: 24px;
     margin: 0 4px;
-}
-
-.material-player-google-sans .material-player-title,
-.material-player-google-sans .material-player-artist,
-.material-player-google-sans .material-player-device-pill {
-    font-family: 'Google Sans Flex';
 }

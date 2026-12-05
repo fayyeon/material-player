@@ -309,8 +309,12 @@ export default class MaterialPlayerExtension extends Extension {
                 PangoFc.FontMap.prototype.config_changed.call(
                     PangoCairo.FontMap.get_default()
                 );
-                for (const widget of [this._panelPlayer, this._lockPlayer])
-                    widget?.queue_relayout();
+                for (const widget of [this._panelPlayer, this._lockPlayer]) {
+                    if (!widget)
+                        continue;
+                    this._setPlayerFont(widget);
+                    widget.queue_relayout();
+                }
             });
         } catch (e) {
             logError(e, 'MaterialPlayer: Could not start font cache refresh');
@@ -344,7 +348,7 @@ export default class MaterialPlayerExtension extends Extension {
 
         for (const widget of [this._panelPlayer, this._lockPlayer])
             this._setPlayerFont(widget);
-        if (fontChanged)
+        if (fontChanged || enabled)
             this._refreshFontMap();
     }
 

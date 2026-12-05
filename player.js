@@ -11,6 +11,16 @@ const artworkSession = new Soup.Session();
 const PLAY_BUTTON_TONES = [
     'red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple', 'pink',
 ];
+const ACCENT_COLORS = {
+    red: [242 / 255, 184 / 255, 181 / 255],
+    orange: [255 / 255, 221 / 255, 182 / 255],
+    yellow: [243 / 255, 229 / 255, 171 / 255],
+    green: [183 / 255, 228 / 255, 199 / 255],
+    cyan: [176 / 255, 233 / 255, 228 / 255],
+    blue: [184 / 255, 199 / 255, 255 / 255],
+    purple: [208 / 255, 188 / 255, 255 / 255],
+    pink: [245 / 255, 213 / 255, 235 / 255],
+};
 
 export const MaterialPlayerWidget = GObject.registerClass(
 class MaterialPlayerWidget extends St.Widget {
@@ -40,6 +50,7 @@ class MaterialPlayerWidget extends St.Widget {
         this._currentArtUrl = null;
         this._artworkGeneration = 0;
         this._artworkCancellable = null;
+        this._accentColor = ACCENT_COLORS.yellow;
 
         // Background album art layer
         this._bgBox = new St.Widget({
@@ -264,7 +275,7 @@ class MaterialPlayerWidget extends St.Widget {
 
         // Elapsed track (squiggly wave when playing, straight when paused)
         cr.setLineWidth(3.0);
-        cr.setSourceRGBA(0.95, 0.90, 0.67, 0.95);
+        cr.setSourceRGBA(...this._accentColor, 0.95);
         cr.moveTo(pad, midY);
         if (isPlaying && thumbX > pad + 2) {
             const amp = 3.2;
@@ -375,10 +386,11 @@ class MaterialPlayerWidget extends St.Widget {
     }
 
     setGoogleSansEnabled(enabled) {
-        if (enabled)
-            this.add_style_class_name('material-player-google-sans');
-        else
-            this.remove_style_class_name('material-player-google-sans');
+        const fontStyle = enabled ? 'font-family: "Google Sans Flex";' : '';
+        for (const label of [this._titleLabel, this._artistLabel, this._deviceLabel]) {
+            label.style = fontStyle;
+            label.queue_relayout();
+        }
     }
 
     _cancelArtworkLoad() {
@@ -519,8 +531,10 @@ class MaterialPlayerWidget extends St.Widget {
 
     _setPlayButtonTone(tone) {
         for (const existingTone of PLAY_BUTTON_TONES)
-            this._playBtn.remove_style_class_name(`tone-${existingTone}`);
-        this._playBtn.add_style_class_name(`tone-${tone}`);
+            this.remove_style_class_name(`tone-${existingTone}`);
+        this.add_style_class_name(`tone-${tone}`);
+        this._accentColor = ACCENT_COLORS[tone] ?? ACCENT_COLORS.yellow;
+        this._progressArea.queue_repaint();
     }
 
     _updateAppIcon(desktopEntry) {
