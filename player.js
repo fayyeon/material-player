@@ -7,9 +7,11 @@ import St from 'gi://St';
 
 export const MaterialPlayerWidget = GObject.registerClass(
 class MaterialPlayerWidget extends St.Widget {
-    _init(mprisManager) {
+    _init(mprisManager, lockScreen = false) {
         super._init({
-            style_class: 'material-player-card',
+            style_class: lockScreen
+                ? 'material-player-card material-player-card-lock-screen'
+                : 'material-player-card',
             layout_manager: new Clutter.BinLayout(),
             x_expand: true,
             reactive: true,
@@ -22,6 +24,7 @@ class MaterialPlayerWidget extends St.Widget {
         this._dragFraction = 0;
         this._wavePhase = 0;
         this._timerId = 0;
+        this._lastTimerTickUs = 0;
 
         // Background album art layer
         this._bgBox = new St.Widget({
@@ -355,14 +358,21 @@ class MaterialPlayerWidget extends St.Widget {
     _startTimer() {
         if (this._timerId)
             return;
-        this._timerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 500, () => {
+        this._lastTimerTickUs = GLib.get_monotonic_time();
+        this._timerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 33, () => {
             if (!this._state || this._state.status !== 'Playing') {
                 this._timerId = 0;
                 return GLib.SOURCE_REMOVE;
             }
+
+            const nowUs = GLib.get_monotonic_time();
+            const elapsedUs = Math.max(0, nowUs - this._lastTimerTickUs);
+            this._lastTimerTickUs = nowUs;
             if (!this._isDragging) {
-                this._state.positionUs += 500000;
-                this._wavePhase += 0.45;
+                this._state.positionUs += elapsedUs;
+                if (this._state.lengthUs > 0)
+                    this._state.positionUs = Math.min(this._state.positionUs, this._state.lengthUs);
+                this._wavePhase += elapsedUs / 1000000 * 0.9;
                 this._progressArea.queue_repaint();
             }
             return GLib.SOURCE_CONTINUE;

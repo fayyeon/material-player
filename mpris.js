@@ -15,6 +15,12 @@ export class MprisManager {
         this._dbusProxy = null;
         this._nameOwnerSignalId = null;
         this._initDBus();
+        this._positionTimerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, () => {
+            const entry = this._players.get(this._activeBusName);
+            if (entry)
+                this._queryPosition(entry);
+            return GLib.SOURCE_CONTINUE;
+        });
     }
 
     _initDBus() {
@@ -59,25 +65,30 @@ export class MprisManager {
     }
 
     refresh() {
-        try {
-            const [names] = this._dbusProxy.call_sync(
-                'ListNames',
-                null,
-                Gio.DBusCallFlags.NONE,
-                -1,
-                null
-            ).deep_unpack();
+        this._dbusProxy.call(
+            'ListNames',
+            null,
+            Gio.DBusCallFlags.NONE,
+            -1,
+            null,
+            (proxy, result) => {
+                try {
+                    const [names] = proxy.call_finish(result).deep_unpack();
+                    for (const name of names) {
+                        if (name.startsWith(MPRIS_PREFIX))
+                            this._addPlayer(name);
+                    }
+                } catch (e) {
+                    logError(e, 'MaterialPlayer: Failed to refresh D-Bus names');
+                }
 
-            for (const name of names) {
-                if (name.startsWith(MPRIS_PREFIX))
-                    this._addPlayer(name);
+                this._pickActivePlayer();
+                const entry = this._players.get(this._activeBusName);
+                if (entry)
+                    this._queryPosition(entry);
+                this._onUpdate(this.getActiveState());
             }
-        } catch (e) {
-            logError(e, 'MaterialPlayer: Failed to refresh D-Bus names');
-        }
-
-        this._pickActivePlayer();
-        this._onUpdate(this.getActiveState());
+        );
     }
 
     _addPlayer(busName) {
@@ -114,11 +125,17 @@ export class MprisManager {
                 Gio.DBusSignalFlags.NONE,
                 () => {
                     this._pickActivePlayer();
+                    const activeEntry = this._players.get(this._activeBusName);
+                    if (activeEntry)
+                        this._queryPosition(activeEntry);
                     this._onUpdate(this.getActiveState());
                 }
             );
 
             const seekedSignalId = playerProxy.connectSignal('Seeked', () => {
+                const entry = this._players.get(busName);
+                if (entry)
+                    this._queryPosition(entry);
                 this._onUpdate(this.getActiveState());
             });
 
@@ -128,9 +145,14 @@ export class MprisManager {
                 rootProxy,
                 propsSignalId,
                 seekedSignalId,
+                positionUs: 0,
+                positionTimestampUs: GLib.get_monotonic_time(),
+                positionRequestPending: false,
+                positionQueryGeneration: 0,
             });
 
             this._pickActivePlayer();
+            this._queryPosition(this._players.get(busName));
             this._onUpdate(this.getActiveState());
         } catch (e) {
             logError(e, `MaterialPlayer: Failed to connect to ${busName}`);
@@ -205,23 +227,42 @@ export class MprisManager {
         return value;
     }
 
-    _getPositionUs(playerProxy) {
-        try {
-            const res = Gio.DBus.session.call_sync(
-                playerProxy.g_name,
-                MPRIS_PATH,
-                PROPS_IFACE,
-                'Get',
-                new GLib.Variant('(ss)', [MPRIS_PLAYER_IFACE, 'Position']),
-                new GLib.VariantType('(v)'),
-                Gio.DBusCallFlags.NONE,
-                -1,
-                null
-            );
-            return res.deep_unpack()[0].deep_unpack();
-        } catch {
-            return 0;
-        }
+    _queryPosition(entry) {
+        if (!entry || entry.positionRequestPending)
+            return;
+
+        entry.positionRequestPending = true;
+        const generation = entry.positionQueryGeneration;
+        Gio.DBus.session.call(
+            entry.busName,
+            MPRIS_PATH,
+            PROPS_IFACE,
+            'Get',
+            new GLib.Variant('(ss)', [MPRIS_PLAYER_IFACE, 'Position']),
+            new GLib.VariantType('(v)'),
+            Gio.DBusCallFlags.NONE,
+            -1,
+            null,
+            (connection, result) => {
+                if (generation !== entry.positionQueryGeneration)
+                    return;
+                entry.positionRequestPending = false;
+                try {
+                    const reply = connection.call_finish(result);
+                    const positionUs = Number(reply.deep_unpack()[0].deep_unpack());
+                    if (!Number.isFinite(positionUs))
+                        return;
+
+                    entry.positionUs = positionUs;
+                    entry.positionTimestampUs = GLib.get_monotonic_time();
+                    if (this._players.get(entry.busName) === entry &&
+                        this._activeBusName === entry.busName)
+                        this._onUpdate(this.getActiveState());
+                } catch {
+                    // Some players do not expose Position even when seekable.
+                }
+            }
+        );
     }
 
     getActiveState() {
@@ -247,7 +288,13 @@ export class MprisManager {
         const artUrl = metadata['mpris:artUrl'] || '';
         const lengthUs = Number(metadata['mpris:length'] || 0);
         const trackId = metadata['mpris:trackid'] || '/org/mpris/MediaPlayer2/TrackList/NoTrack';
-        const positionUs = this._getPositionUs(playerProxy);
+        const elapsedUs = status === 'Playing'
+            ? Math.max(0, GLib.get_monotonic_time() - entry.positionTimestampUs)
+            : 0;
+        const positionUs = Math.min(
+            lengthUs || Number.MAX_SAFE_INTEGER,
+            entry.positionUs + elapsedUs
+        );
 
         const identity = this._getProp(rootProxy, 'Identity') || 'Media Player';
         const desktopEntry = this._getProp(rootProxy, 'DesktopEntry') || '';
@@ -358,11 +405,19 @@ export class MprisManager {
     }
 
     seekToFraction(fraction) {
+        const entry = this._players.get(this._activeBusName);
+        if (!entry)
+            return;
         const state = this.getActiveState();
         if (!state || !state.lengthUs || !state.canSeek)
             return;
         const clamped = Math.max(0, Math.min(1, fraction));
         const targetUs = Math.floor(clamped * state.lengthUs);
+        entry.positionQueryGeneration++;
+        entry.positionRequestPending = false;
+        entry.positionUs = targetUs;
+        entry.positionTimestampUs = GLib.get_monotonic_time();
+        this._onUpdate(this.getActiveState());
         this._callPlayer(
             'SetPosition',
             new GLib.Variant('(ox)', [state.trackId, targetUs])
@@ -370,6 +425,10 @@ export class MprisManager {
     }
 
     destroy() {
+        if (this._positionTimerId) {
+            GLib.source_remove(this._positionTimerId);
+            this._positionTimerId = 0;
+        }
         if (this._nameOwnerSignalId && this._dbusProxy) {
             this._dbusProxy.disconnectSignal(this._nameOwnerSignalId);
             this._nameOwnerSignalId = null;

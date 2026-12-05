@@ -15,7 +15,8 @@ export default class MaterialPlayerExtension extends Extension {
         this._lockPlayer = null;
         this._nativeMediaHidden = false;
         this._nativeMediaVisibleId = 0;
-        this._messageViewChildAddedId = 0;
+        this._nativeMessageView = null;
+        this._nativePlayerAddedId = 0;
         this._lockNotificationChildAddedId = 0;
         this._nativeLockMediaHidden = false;
 
@@ -48,7 +49,11 @@ export default class MaterialPlayerExtension extends Extension {
     _setMediaMessagesVisible(container, visible) {
         if (!container)
             return;
-        for (const child of container.get_children()) {
+
+        const children = Array.isArray(container.messages)
+            ? container.messages
+            : container.get_children();
+        for (const child of children) {
             if (child.has_style_class_name?.('media-message')) {
                 if (visible)
                     child.show();
@@ -73,14 +78,23 @@ export default class MaterialPlayerExtension extends Extension {
             });
         }
 
-        // GNOME 48-51: MediaMessage children inside _messageView
+        // GNOME 48-51 keeps MPRIS cards in MessageView.messages.
         const messageView = this._getMessageView();
         if (messageView) {
+            this._nativeMessageView = messageView;
             this._setMediaMessagesVisible(messageView, false);
-            this._messageViewChildAddedId = messageView.connect('child-added', (_actor, child) => {
-                if (this._nativeMediaHidden && child.has_style_class_name?.('media-message'))
-                    child.hide();
-            });
+
+            const mediaSource = messageView._mediaSource;
+            if (mediaSource) {
+                this._nativePlayerAddedId = mediaSource.connect('player-added', (_source, player) => {
+                    if (!this._nativeMediaHidden)
+                        return;
+
+                    const message = messageView._playerToMessage?.get(player) ??
+                        messageView.messages?.find(item => item._player === player);
+                    message?.hide();
+                });
+            }
         }
     }
 
@@ -91,10 +105,11 @@ export default class MaterialPlayerExtension extends Extension {
             this._nativeMediaVisibleId = 0;
         }
 
-        const messageView = this._getMessageView();
-        if (this._messageViewChildAddedId && messageView) {
-            messageView.disconnect(this._messageViewChildAddedId);
-            this._messageViewChildAddedId = 0;
+        const messageView = this._nativeMessageView ?? this._getMessageView();
+        const mediaSource = messageView?._mediaSource;
+        if (this._nativePlayerAddedId && mediaSource) {
+            mediaSource.disconnect(this._nativePlayerAddedId);
+            this._nativePlayerAddedId = 0;
         }
 
         this._nativeMediaHidden = false;
@@ -102,6 +117,7 @@ export default class MaterialPlayerExtension extends Extension {
             nativeMedia.show();
         if (messageView)
             this._setMediaMessagesVisible(messageView, true);
+        this._nativeMessageView = null;
     }
 
     _destroyPanelPlayer() {
@@ -219,7 +235,7 @@ export default class MaterialPlayerExtension extends Extension {
             });
         }
 
-        this._lockPlayer = new MaterialPlayerWidget(this._mpris);
+        this._lockPlayer = new MaterialPlayerWidget(this._mpris, true);
         const container = lockNotifBox ?? dialog._notificationsBox ?? dialog._clock?.get_parent();
         if (container)
             container.insert_child_at_index(this._lockPlayer, 0);
