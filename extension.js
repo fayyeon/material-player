@@ -168,7 +168,7 @@ export default class MaterialPlayerExtension extends Extension {
                             return;
 
                         this._attachPanelPlayerToQuickSettings();
-                        this._panelPlayer.updateState(this._mpris.getActiveState());
+                        this._mpris.refresh();
                     }
                 );
                 this._attachPanelPlayerToQuickSettings();

@@ -58,6 +58,28 @@ export class MprisManager {
         }
     }
 
+    refresh() {
+        try {
+            const [names] = this._dbusProxy.call_sync(
+                'ListNames',
+                null,
+                Gio.DBusCallFlags.NONE,
+                -1,
+                null
+            ).deep_unpack();
+
+            for (const name of names) {
+                if (name.startsWith(MPRIS_PREFIX))
+                    this._addPlayer(name);
+            }
+        } catch (e) {
+            logError(e, 'MaterialPlayer: Failed to refresh D-Bus names');
+        }
+
+        this._pickActivePlayer();
+        this._onUpdate(this.getActiveState());
+    }
+
     _addPlayer(busName) {
         if (this._players.has(busName))
             return;
