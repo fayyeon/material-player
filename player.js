@@ -1,17 +1,28 @@
 import Clutter from 'gi://Clutter';
+import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 import GLib from 'gi://GLib';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
+import Soup from 'gi://Soup?version=3.0';
+
+const artworkSession = new Soup.Session();
+const PLAY_BUTTON_TONES = [
+    'red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple', 'pink',
+];
 
 export const MaterialPlayerWidget = GObject.registerClass(
 class MaterialPlayerWidget extends St.Widget {
-    _init(mprisManager, lockScreen = false) {
+    _init(mprisManager, lockScreen = false, quickSettings = false, extensionPath = '') {
+        const styleClasses = ['material-player-card'];
+        if (lockScreen)
+            styleClasses.push('material-player-card-lock-screen');
+        if (quickSettings)
+            styleClasses.push('material-player-card-quick-settings');
+
         super._init({
-            style_class: lockScreen
-                ? 'material-player-card material-player-card-lock-screen'
-                : 'material-player-card',
+            style_class: styleClasses.join(' '),
             layout_manager: new Clutter.BinLayout(),
             x_expand: true,
             reactive: true,
@@ -19,12 +30,16 @@ class MaterialPlayerWidget extends St.Widget {
         });
 
         this._mpris = mprisManager;
+        this._extensionPath = extensionPath;
         this._state = null;
         this._isDragging = false;
         this._dragFraction = 0;
         this._wavePhase = 0;
         this._timerId = 0;
         this._lastTimerTickUs = 0;
+        this._currentArtUrl = null;
+        this._artworkGeneration = 0;
+        this._artworkCancellable = null;
 
         // Background album art layer
         this._bgBox = new St.Widget({
@@ -47,7 +62,10 @@ class MaterialPlayerWidget extends St.Widget {
         this._buildMiddleRow();
         this._buildControlsRow();
 
-        this.connect('destroy', () => this._stopTimer());
+        this.connect('destroy', () => {
+            this._stopTimer();
+            this._cancelArtworkLoad();
+        });
     }
 
     _buildTopRow() {
@@ -71,14 +89,16 @@ class MaterialPlayerWidget extends St.Widget {
             style_class: 'material-player-device-pill',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        devicePill.add_child(new St.Icon({
+        this._deviceIcon = new St.Icon({
             style_class: 'material-player-device-icon',
-            icon_name: 'audio-speakers-symbolic',
-        }));
+            icon_name: 'computer-symbolic',
+        });
+        devicePill.add_child(this._deviceIcon);
         this._deviceLabel = new St.Label({
             text: 'This device',
             y_align: Clutter.ActorAlign.CENTER,
         });
+        this._deviceLabel.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         devicePill.add_child(this._deviceLabel);
         topRow.add_child(devicePill);
 
@@ -101,14 +121,18 @@ class MaterialPlayerWidget extends St.Widget {
         this._titleLabel = new St.Label({
             style_class: 'material-player-title',
             text: '',
+            x_expand: true,
         });
         this._titleLabel.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+        this._titleLabel.clutter_text.line_wrap = false;
 
         this._artistLabel = new St.Label({
             style_class: 'material-player-artist',
             text: '',
+            x_expand: true,
         });
         this._artistLabel.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+        this._artistLabel.clutter_text.line_wrap = false;
 
         textCol.add_child(this._titleLabel);
         textCol.add_child(this._artistLabel);
@@ -277,14 +301,19 @@ class MaterialPlayerWidget extends St.Widget {
         this.visible = true;
         this._titleLabel.text = state.title;
         this._artistLabel.text = state.artist;
-        this._deviceLabel.text = state.identity || 'This device';
 
         this._updateAppIcon(state.desktopEntry);
 
-        if (state.artUrl) {
-            this._bgBox.style = `background-image: url("${state.artUrl}");`;
-        } else {
-            this._bgBox.style = '';
+        if (state.artUrl !== this._currentArtUrl) {
+            this._currentArtUrl = state.artUrl || '';
+            if (this._currentArtUrl) {
+                this._bgBox.style = `background-image: url("${this._currentArtUrl}");`;
+                this._loadArtworkTone(this._currentArtUrl);
+            } else {
+                this._bgBox.style = '';
+                this._cancelArtworkLoad();
+                this._setPlayButtonTone('yellow');
+            }
         }
 
         const isPlaying = state.status === 'Playing';
@@ -323,6 +352,175 @@ class MaterialPlayerWidget extends St.Widget {
             this._stopTimer();
 
         this._progressArea.queue_repaint();
+    }
+
+    setAudioOutput(device) {
+        const output = device ?? {
+            name: 'This PC',
+            kind: 'computer',
+            iconName: 'computer-symbolic',
+        };
+        this._deviceLabel.text = output.name || 'This PC';
+
+        if (output.kind === 'earbuds' && this._extensionPath) {
+            const iconFile = Gio.File.new_for_path(
+                GLib.build_filenamev([this._extensionPath, 'icons', 'earbuds-symbolic.svg'])
+            );
+            this._deviceIcon.gicon = new Gio.FileIcon({file: iconFile});
+            this._deviceIcon.icon_name = null;
+        } else {
+            this._deviceIcon.gicon = null;
+            this._deviceIcon.icon_name = output.iconName || 'computer-symbolic';
+        }
+    }
+
+    setGoogleSansEnabled(enabled) {
+        if (enabled)
+            this.add_style_class_name('material-player-google-sans');
+        else
+            this.remove_style_class_name('material-player-google-sans');
+    }
+
+    _cancelArtworkLoad() {
+        this._artworkGeneration++;
+        this._artworkCancellable?.cancel();
+        this._artworkCancellable = null;
+    }
+
+    _loadArtworkTone(uri) {
+        this._cancelArtworkLoad();
+        const generation = this._artworkGeneration;
+        const cancellable = new Gio.Cancellable();
+        this._artworkCancellable = cancellable;
+
+        const decode = (stream) => {
+            GdkPixbuf.Pixbuf.new_from_stream_at_scale_async(
+                stream,
+                32,
+                32,
+                true,
+                cancellable,
+                (_source, result) => {
+                    try {
+                        const pixbuf = GdkPixbuf.Pixbuf.new_from_stream_finish(result);
+                        if (generation === this._artworkGeneration)
+                            this._setPlayButtonTone(this._dominantArtworkTone(pixbuf));
+                    } catch {
+                        if (generation === this._artworkGeneration)
+                            this._setPlayButtonTone('yellow');
+                    }
+                }
+            );
+        };
+
+        if (/^https?:\/\//i.test(uri)) {
+            const message = Soup.Message.new('GET', uri);
+            if (!message) {
+                this._setPlayButtonTone('yellow');
+                return;
+            }
+            artworkSession.send_and_read_async(
+                message,
+                GLib.PRIORITY_DEFAULT,
+                cancellable,
+                (session, result) => {
+                    try {
+                        const bytes = session.send_and_read_finish(result);
+                        if (message.get_status() < 200 || message.get_status() >= 300)
+                            throw new Error(`Artwork request returned ${message.get_status()}`);
+                        decode(Gio.MemoryInputStream.new_from_bytes(bytes));
+                    } catch {
+                        if (generation === this._artworkGeneration)
+                            this._setPlayButtonTone('yellow');
+                    }
+                }
+            );
+            return;
+        }
+
+        const file = uri.startsWith('file:')
+            ? Gio.File.new_for_uri(uri)
+            : Gio.File.new_for_path(uri);
+        file.read_async(GLib.PRIORITY_DEFAULT, cancellable, (source, result) => {
+            try {
+                decode(source.read_finish(result));
+            } catch {
+                if (generation === this._artworkGeneration)
+                    this._setPlayButtonTone('yellow');
+            }
+        });
+    }
+
+    _dominantArtworkTone(pixbuf) {
+        const weights = Object.fromEntries(PLAY_BUTTON_TONES.map(tone => [tone, 0]));
+        const pixels = pixbuf.get_pixels();
+        const channels = pixbuf.get_n_channels();
+        const rowstride = pixbuf.get_rowstride();
+        const width = pixbuf.get_width();
+        const height = pixbuf.get_height();
+        let coloredPixels = 0;
+
+        for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) {
+                const offset = y * rowstride + x * channels;
+                const red = pixels[offset] / 255;
+                const green = pixels[offset + 1] / 255;
+                const blue = pixels[offset + 2] / 255;
+                const max = Math.max(red, green, blue);
+                const min = Math.min(red, green, blue);
+                const delta = max - min;
+                const saturation = max === 0 ? 0 : delta / max;
+                if (saturation < 0.15 || max < 0.14)
+                    continue;
+
+                let hue = 0;
+                if (delta !== 0) {
+                    if (max === red)
+                        hue = 60 * (((green - blue) / delta) % 6);
+                    else if (max === green)
+                        hue = 60 * ((blue - red) / delta + 2);
+                    else
+                        hue = 60 * ((red - green) / delta + 4);
+                }
+                if (hue < 0)
+                    hue += 360;
+
+                let tone;
+                if (hue < 15 || hue >= 345)
+                    tone = 'red';
+                else if (hue < 45)
+                    tone = 'orange';
+                else if (hue < 70)
+                    tone = 'yellow';
+                else if (hue < 165)
+                    tone = 'green';
+                else if (hue < 200)
+                    tone = 'cyan';
+                else if (hue < 255)
+                    tone = 'blue';
+                else if (hue < 315)
+                    tone = 'purple';
+                else
+                    tone = 'pink';
+
+                weights[tone]++;
+                coloredPixels++;
+            }
+        }
+
+        if (coloredPixels < width * height * 0.18)
+            return 'yellow';
+
+        return PLAY_BUTTON_TONES.reduce(
+            (dominant, tone) => weights[tone] > weights[dominant] ? tone : dominant,
+            'yellow'
+        );
+    }
+
+    _setPlayButtonTone(tone) {
+        for (const existingTone of PLAY_BUTTON_TONES)
+            this._playBtn.remove_style_class_name(`tone-${existingTone}`);
+        this._playBtn.add_style_class_name(`tone-${tone}`);
     }
 
     _updateAppIcon(desktopEntry) {

@@ -56,6 +56,19 @@
     color: #1c1b17;
 }
 
+.material-player-card-quick-settings .material-player-title,
+.material-player-card-quick-settings .material-player-artist {
+    max-width: 220px;
+}
+
+.material-player-card-quick-settings .material-player-device-pill {
+    max-width: 154px;
+}
+
+.material-player-card-quick-settings .material-player-device-pill StLabel {
+    max-width: 112px;
+}
+
 .material-player-middle-row {
     spacing: 12px;
     margin-bottom: 10px;
@@ -90,6 +103,24 @@
 .material-player-play-btn:active {
     background-color: #dfd092;
 }
+
+.material-player-play-btn.tone-red { background-color: #f2b8b5; }
+.material-player-play-btn.tone-orange { background-color: #ffddb6; }
+.material-player-play-btn.tone-yellow { background-color: #f3e5ab; }
+.material-player-play-btn.tone-green { background-color: #b7e4c7; }
+.material-player-play-btn.tone-cyan { background-color: #b0e9e4; }
+.material-player-play-btn.tone-blue { background-color: #b8c7ff; }
+.material-player-play-btn.tone-purple { background-color: #d0bcff; }
+.material-player-play-btn.tone-pink { background-color: #f5d5eb; }
+
+.material-player-play-btn.tone-red:hover { background-color: #f8cbc8; }
+.material-player-play-btn.tone-orange:hover { background-color: #ffe6c9; }
+.material-player-play-btn.tone-yellow:hover { background-color: #faf0c8; }
+.material-player-play-btn.tone-green:hover { background-color: #c9eed5; }
+.material-player-play-btn.tone-cyan:hover { background-color: #c1f0ec; }
+.material-player-play-btn.tone-blue:hover { background-color: #cbd5ff; }
+.material-player-play-btn.tone-purple:hover { background-color: #ddceff; }
+.material-player-play-btn.tone-pink:hover { background-color: #fae2f1; }
 
 .material-player-play-btn.paused {
     border-radius: 22px;
@@ -128,4 +159,10 @@
 .material-player-progress {
     height: 24px;
     margin: 0 4px;
+}
+
+.material-player-google-sans .material-player-title,
+.material-player-google-sans .material-player-artist,
+.material-player-google-sans .material-player-device-pill {
+    font-family: 'Google Sans Flex';
 }

@@ -86,5 +86,24 @@ export default class MaterialPlayerPreferences extends ExtensionPreferences {
             'active',
             Gio.SettingsBindFlags.DEFAULT
         );
+
+        const appearanceGroup = new Adw.PreferencesGroup({
+            title: 'Appearance',
+            description: 'Choose the typeface used by the Material Player.',
+        });
+        page.add(appearanceGroup);
+
+        const fontSwitch = new Adw.SwitchRow({
+            title: 'Use Google Sans',
+            subtitle: 'Use Google Sans Flex for player text.',
+        });
+        appearanceGroup.add(fontSwitch);
+
+        settings.bind(
+            'use-google-sans',
+            fontSwitch,
+            'active',
+            Gio.SettingsBindFlags.DEFAULT
+        );
     }
 }
