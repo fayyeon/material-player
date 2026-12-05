@@ -407,7 +407,8 @@ export default class MaterialPlayerExtension extends Extension {
             this._mpris,
             false,
             location === 'quick-settings',
-            this.path
+            this.path,
+            location === 'notification'
         );
         this._panelPlayer.setAudioOutput(this._outputDevice);
         this._setPlayerFont(this._panelPlayer);

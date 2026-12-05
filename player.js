@@ -24,12 +24,14 @@ const ACCENT_COLORS = {
 
 export const MaterialPlayerWidget = GObject.registerClass(
 class MaterialPlayerWidget extends St.Widget {
-    _init(mprisManager, lockScreen = false, quickSettings = false, extensionPath = '') {
+    _init(mprisManager, lockScreen = false, quickSettings = false, extensionPath = '', notificationPanel = false) {
         const styleClasses = ['material-player-card'];
         if (lockScreen)
             styleClasses.push('material-player-card-lock-screen');
         if (quickSettings)
             styleClasses.push('material-player-card-quick-settings');
+        if (notificationPanel)
+            styleClasses.push('material-player-card-notification');
 
         super._init({
             style_class: styleClasses.join(' '),

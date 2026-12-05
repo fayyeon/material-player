@@ -61,6 +61,12 @@
     max-width: 220px;
 }
 
+.material-player-card-notification {
+    height: 156px;
+    min-height: 156px;
+    max-height: 156px;
+}
+
 .material-player-card-quick-settings .material-player-device-pill {
     max-width: 154px;
 }
