@@ -14,18 +14,14 @@ export default class MaterialPlayerPreferences extends ExtensionPreferences {
         });
         window.add(page);
 
-        // Panel group
-        const panelGroup = new Adw.PreferencesGroup({
-            title: 'Top Bar & Panel',
-            description: 'Configure the Material-style media player on the top bar.',
-        });
-        page.add(panelGroup);
+        const playerGroup = new Adw.PreferencesGroup();
+        page.add(playerGroup);
 
         const panelSwitch = new Adw.SwitchRow({
             title: 'Enable Material Player on Panel',
             subtitle: 'Turn off to revert the panel player to GNOME’s native style.',
         });
-        panelGroup.add(panelSwitch);
+        playerGroup.add(panelSwitch);
 
         settings.bind(
             'enable-panel',
@@ -35,15 +31,14 @@ export default class MaterialPlayerPreferences extends ExtensionPreferences {
         );
 
         const locationModel = new Gtk.StringList();
-        locationModel.append('Notification Panel (beside calendar)');
-        locationModel.append('Quick Settings (below quick panel buttons)');
+        locationModel.append('Notification Panel');
+        locationModel.append('Quick Settings');
 
         const locationRow = new Adw.ComboRow({
             title: 'Panel Location',
-            subtitle: 'Moving to Quick Settings hides the player on the notification panel.',
             model: locationModel,
         });
-        panelGroup.add(locationRow);
+        playerGroup.add(locationRow);
 
         const syncLocationFromSettings = () => {
             const loc = settings.get_string('panel-location');
@@ -67,18 +62,11 @@ export default class MaterialPlayerPreferences extends ExtensionPreferences {
             Gio.SettingsBindFlags.DEFAULT
         );
 
-        // Lock screen group
-        const lockGroup = new Adw.PreferencesGroup({
-            title: 'Lock Screen',
-            description: 'Configure the Material-style media player on the lock screen.',
-        });
-        page.add(lockGroup);
-
         const lockSwitch = new Adw.SwitchRow({
             title: 'Enable Material Player on Lock Screen',
             subtitle: 'Turn off to revert the lock screen player to GNOME’s native style.',
         });
-        lockGroup.add(lockSwitch);
+        playerGroup.add(lockSwitch);
 
         settings.bind(
             'enable-lock-screen',
@@ -87,17 +75,10 @@ export default class MaterialPlayerPreferences extends ExtensionPreferences {
             Gio.SettingsBindFlags.DEFAULT
         );
 
-        const appearanceGroup = new Adw.PreferencesGroup({
-            title: 'Appearance',
-            description: 'Choose the typeface used by the Material Player.',
-        });
-        page.add(appearanceGroup);
-
         const fontSwitch = new Adw.SwitchRow({
-            title: 'Use Google Sans',
-            subtitle: 'Use Google Sans Flex for player text.',
+            title: 'Use Google Sans Flex for player text',
         });
-        appearanceGroup.add(fontSwitch);
+        playerGroup.add(fontSwitch);
 
         settings.bind(
             'use-google-sans',
