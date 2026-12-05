@@ -10,7 +10,7 @@ Clone the repository into your GNOME Shell extensions directory, compile the set
 
 ```sh
 mkdir -p "$HOME/.local/share/gnome-shell/extensions"
-git clone https://github.com/fayyeon/material-player-gnome.git \
+git clone https://github.com/fayyeon/material-player.git \
   "$HOME/.local/share/gnome-shell/extensions/material-player@fayyeon.github.io"
 glib-compile-schemas \
   "$HOME/.local/share/gnome-shell/extensions/material-player@fayyeon.github.io/schemas"
