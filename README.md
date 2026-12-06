@@ -4,6 +4,11 @@
 Google's Material Expressive-style player extension for GNOME.
 </div>
 
+## Features
+- ⏯️ Bring the player to the quick settings panel or leave it on the notification panel.
+- 🔒 Bring the player to the lock screen.
+- 🗛 Google Sans Flex font support.
+
 ## Install
 
 Clone the repository into your GNOME Shell extensions directory, compile the settings schema, then enable the extension:
