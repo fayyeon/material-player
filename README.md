@@ -8,6 +8,7 @@ Google's Material Expressive-style player extension for GNOME.
 - ⏯️ Bring the player to the quick settings panel or leave it on the notification panel.
 - 🔒 Bring the player to the lock screen.
 - 🗛 Google Sans Flex font support.
+- 🤝 Support integration with [Material Panel](https://github.com/fayyeon/material-panel).
 
 ## Install
 
@@ -22,7 +23,7 @@ glib-compile-schemas \
 gnome-extensions enable material-player@fayyeon.github.io
 ```
 
-Sign out and back in to load the extension. Open GNOME Extensions and select **Material Player** to configure its panel location, lock-screen player, and font. The extension declares support for GNOME Shell 45–51.
+Reload the shell by signing out and login back to load the extension. Open GNOME Extensions and select **Material Player** to configure it. Supports GNOME Shell 45–51.
 
 ## Files
 
@@ -33,7 +34,7 @@ Sign out and back in to load the extension. Open GNOME Extensions and select **M
 - `schemas/org.gnome.shell.extensions.material-player.gschema.xml` defines the saved settings.
 - `stylesheet.css` styles the player and its controls.
 - `metadata.json` contains the extension ID and GNOME Shell compatibility list.
-- `icons/earbuds-symbolic.svg` supplies the earbuds output icon.
+- `icons/earbuds-symbolic.svg` supplies the output icon.
 - `fonts/GoogleSansFlex-VF.ttf` and `fonts/OFL.txt` provide the optional Google Sans Flex typeface and its license.
 
 ## License
