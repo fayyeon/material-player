@@ -482,6 +482,7 @@ export default class MaterialPlayerExtension extends Extension {
         if (container)
             container.insert_child_at_index(this._lockPlayer, 0);
 
+        this._mpris.refresh();
         this._lockPlayer.updateState(this._mpris.getActiveState());
     }
 

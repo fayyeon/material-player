@@ -4,8 +4,40 @@ import Adw from 'gi://Adw';
 
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
+function findHeaderBar(widget) {
+    if (widget instanceof Adw.HeaderBar)
+        return widget;
+    for (let child = widget.get_first_child(); child; child = child.get_next_sibling()) {
+        const found = findHeaderBar(child);
+        if (found)
+            return found;
+    }
+    return null;
+}
+
+function addAboutButton(window, applicationName, website) {
+    const headerBar = findHeaderBar(window);
+    if (!headerBar)
+        return;
+    const infoBtn = new Gtk.Button({
+        icon_name: 'info-outline-symbolic',
+        tooltip_text: `About ${applicationName}`,
+    });
+    infoBtn.connect('clicked', () => {
+        const about = new Adw.AboutDialog({
+            application_name: applicationName,
+            developer_name: 'fayyeon',
+            website,
+            license_type: Gtk.License.GPL_3_0,
+        });
+        about.present(window);
+    });
+    headerBar.pack_start(infoBtn);
+}
+
 export default class MaterialPlayerPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
+        addAboutButton(window, 'Material Player', 'https://github.com/fayyeon/material-player-gnome');
         const settings = this.getSettings();
 
         const page = new Adw.PreferencesPage({
