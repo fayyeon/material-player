@@ -1,7 +1,7 @@
 <div align="center">
 
 # **Material Player**
-Show a Material 3 Expressive media player in GNOME’s notification panel or Quick Settings, with optional lock-screen controls.
+Google's Material Expressive-style player extension for GNOME.
 </div>
 
 ## Install
