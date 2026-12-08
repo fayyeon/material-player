@@ -46,6 +46,7 @@ export default class MaterialPlayerExtension extends Extension {
             this._settings.connect('changed::enable-panel', () => this._syncLayout()),
             this._settings.connect('changed::panel-location', () => this._syncLayout()),
             this._settings.connect('changed::enable-lock-screen', () => this._syncLayout()),
+            this._settings.connect('changed::hide-output-device', () => this._syncHideOutputDevice()),
             this._settings.connect('changed::use-google-sans', () => this._syncGoogleSans()),
         ];
 
@@ -291,6 +292,12 @@ export default class MaterialPlayerExtension extends Extension {
         widget?.setGoogleSansEnabled(this._googleSansEnabled);
     }
 
+    _syncHideOutputDevice() {
+        const hidden = this._settings?.get_boolean('hide-output-device') ?? false;
+        for (const widget of [this._panelPlayer, this._lockPlayer])
+            widget?.setHideOutputDevice(hidden);
+    }
+
     _refreshFontMap() {
         const generation = ++this._fontRefreshGeneration;
         try {
@@ -412,6 +419,7 @@ export default class MaterialPlayerExtension extends Extension {
             location === 'notification'
         );
         this._panelPlayer.setAudioOutput(this._outputDevice);
+        this._panelPlayer.setHideOutputDevice(this._settings.get_boolean('hide-output-device'));
         this._setPlayerFont(this._panelPlayer);
 
         if (location === 'quick-settings') {
@@ -478,6 +486,7 @@ export default class MaterialPlayerExtension extends Extension {
 
         this._lockPlayer = new MaterialPlayerWidget(this._mpris, true, false, this.path);
         this._lockPlayer.setAudioOutput(this._outputDevice);
+        this._lockPlayer.setHideOutputDevice(this._settings.get_boolean('hide-output-device'));
         this._setPlayerFont(this._lockPlayer);
         const container = lockNotifBox ?? dialog._notificationsBox ?? dialog._clock?.get_parent();
         if (container)

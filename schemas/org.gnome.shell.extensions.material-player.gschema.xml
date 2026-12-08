@@ -16,6 +16,11 @@
       <summary>Enable Material Player on Lock Screen</summary>
       <description>Replace the native media player on the lock screen.</description>
     </key>
+    <key name="hide-output-device" type="b">
+      <default>false</default>
+      <summary>Hide output device</summary>
+      <description>Hide the audio output device pill on the player card.</description>
+    </key>
     <key name="use-google-sans" type="b">
       <default>false</default>
       <summary>Use Google Sans Flex</summary>

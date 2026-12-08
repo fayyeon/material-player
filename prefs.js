@@ -49,19 +49,6 @@ export default class MaterialPlayerPreferences extends ExtensionPreferences {
         const playerGroup = new Adw.PreferencesGroup();
         page.add(playerGroup);
 
-        const panelSwitch = new Adw.SwitchRow({
-            title: 'Enable Material Player on Panel',
-            subtitle: 'Turn off to revert the panel player to GNOME’s native style.',
-        });
-        playerGroup.add(panelSwitch);
-
-        settings.bind(
-            'enable-panel',
-            panelSwitch,
-            'active',
-            Gio.SettingsBindFlags.DEFAULT
-        );
-
         const locationModel = new Gtk.StringList();
         locationModel.append('Notification Panel');
         locationModel.append('Quick Settings');
@@ -94,6 +81,19 @@ export default class MaterialPlayerPreferences extends ExtensionPreferences {
             Gio.SettingsBindFlags.DEFAULT
         );
 
+        const panelSwitch = new Adw.SwitchRow({
+            title: 'Enable Material Player on Panel',
+            subtitle: 'Turn off to revert the panel player to GNOME’s native style.',
+        });
+        playerGroup.add(panelSwitch);
+
+        settings.bind(
+            'enable-panel',
+            panelSwitch,
+            'active',
+            Gio.SettingsBindFlags.DEFAULT
+        );
+
         const lockSwitch = new Adw.SwitchRow({
             title: 'Enable Material Player on Lock Screen',
             subtitle: 'Turn off to revert the lock screen player to GNOME’s native style.',
@@ -103,6 +103,18 @@ export default class MaterialPlayerPreferences extends ExtensionPreferences {
         settings.bind(
             'enable-lock-screen',
             lockSwitch,
+            'active',
+            Gio.SettingsBindFlags.DEFAULT
+        );
+
+        const hideOutputSwitch = new Adw.SwitchRow({
+            title: 'Hide output device',
+        });
+        playerGroup.add(hideOutputSwitch);
+
+        settings.bind(
+            'hide-output-device',
+            hideOutputSwitch,
             'active',
             Gio.SettingsBindFlags.DEFAULT
         );

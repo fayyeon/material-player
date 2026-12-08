@@ -98,7 +98,7 @@ class MaterialPlayerWidget extends St.Widget {
         const spacer = new St.Widget({x_expand: true});
         topRow.add_child(spacer);
 
-        const devicePill = new St.BoxLayout({
+        this._devicePill = new St.BoxLayout({
             style_class: 'material-player-device-pill',
             y_align: Clutter.ActorAlign.CENTER,
         });
@@ -106,14 +106,14 @@ class MaterialPlayerWidget extends St.Widget {
             style_class: 'material-player-device-icon',
             icon_name: 'computer-symbolic',
         });
-        devicePill.add_child(this._deviceIcon);
+        this._devicePill.add_child(this._deviceIcon);
         this._deviceLabel = new St.Label({
             text: 'This device',
             y_align: Clutter.ActorAlign.CENTER,
         });
         this._deviceLabel.clutter_text.ellipsize = Pango.EllipsizeMode.END;
-        devicePill.add_child(this._deviceLabel);
-        topRow.add_child(devicePill);
+        this._devicePill.add_child(this._deviceLabel);
+        topRow.add_child(this._devicePill);
 
         this._scrim.add_child(topRow);
     }
@@ -365,6 +365,11 @@ class MaterialPlayerWidget extends St.Widget {
             this._stopTimer();
 
         this._progressArea.queue_repaint();
+    }
+
+    setHideOutputDevice(hidden) {
+        if (this._devicePill)
+            this._devicePill.visible = !hidden;
     }
 
     setAudioOutput(device) {
