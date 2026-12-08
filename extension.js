@@ -371,11 +371,12 @@ export default class MaterialPlayerExtension extends Extension {
 
         const container = this._quickSettingsMenu.box;
         const parent = this._panelPlayer.get_parent();
-        if (parent !== container) {
-            parent?.remove_child(this._panelPlayer);
-            container.add_child(this._panelPlayer);
-            container.queue_relayout();
-        }
+        if (parent === container || parent === this._quickSettingsMenu._grid)
+            return;
+
+        parent?.remove_child(this._panelPlayer);
+        container.add_child(this._panelPlayer);
+        container.queue_relayout();
     }
 
     _destroyLockPlayer() {
