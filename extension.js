@@ -433,7 +433,16 @@ export default class MaterialPlayerExtension extends Extension {
                             return;
 
                         this._attachPanelPlayerToQuickSettings();
-                        this._mpris.refresh();
+                        if (this._refreshTimeoutId) {
+                            GLib.source_remove(this._refreshTimeoutId);
+                            this._refreshTimeoutId = 0;
+                        }
+                        this._refreshTimeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 260, () => {
+                            this._refreshTimeoutId = 0;
+                            if (this._quickSettingsMenu?.isOpen)
+                                this._mpris?.refresh();
+                            return GLib.SOURCE_REMOVE;
+                        });
                     }
                 );
                 this._attachPanelPlayerToQuickSettings();
@@ -502,6 +511,12 @@ export default class MaterialPlayerExtension extends Extension {
     }
 
     disable() {
+        // This extension uses the 'unlock-dialog' session mode to display the
+        // Material-style media player on the lock screen when enabled.
+        if (this._refreshTimeoutId) {
+            GLib.source_remove(this._refreshTimeoutId);
+            this._refreshTimeoutId = 0;
+        }
         if (this._settingsChangedIds) {
             for (const id of this._settingsChangedIds)
                 this._settings.disconnect(id);
